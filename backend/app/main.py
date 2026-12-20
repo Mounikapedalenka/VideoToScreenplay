@@ -234,13 +234,12 @@ tracked_app = RequestMiddleware(
     app
 )
 
-
 application = CORSMiddleware(
 
     app=tracked_app,
 
     allow_origins=[
-        settings.FRONTEND_URL
+        settings.FRONTEND_URL.strip().rstrip("/")
     ],
 
     allow_credentials=False,
