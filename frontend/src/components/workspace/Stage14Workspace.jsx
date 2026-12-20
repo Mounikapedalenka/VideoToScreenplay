@@ -15,7 +15,7 @@ import PipelineProgress from
 import SceneEvidencePanel from
   "./SceneEvidencePanel";
 import ScreenplayEditor from
-  "./ScreenPlayEditor";
+  "./ScreenplayEditor";
 
 export default function Stage14Workspace({
 
