@@ -1,0 +1,30 @@
+fastapi
+uvicorn[standard]
+pydantic
+pydantic-settings
+python-dotenv
+python-multipart
+httpx
+pytest
+dnspython
+pymongo[srv]>=4.13,<5
+opencv-python-headless
+numpy
+scenedetect>=0.6.4,<0.7
+ultralytics>=8.3,<9
+torch
+torchvision
+lap>=0.5.12
+# Stage 8 - Vision-Language Model
+
+transformers==4.57.1
+accelerate>=1.0,<2
+num2words
+sentencepiece
+safetensors
+pillow
+numpy
+# Stage 9 - Audio processing
+
+openai-whisper==20250625
+

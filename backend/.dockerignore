@@ -1,0 +1,12 @@
+.venv
+__pycache__
+*.pyc
+.env
+.env.*
+logs
+storage
+.git
+*.pt
+*.pth
+*.safetensors
+.cache
