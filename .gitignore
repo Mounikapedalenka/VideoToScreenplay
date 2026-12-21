@@ -1,26 +1,28 @@
-# Python
-backend/.venv/
-__pycache__/
-*.pyc
-.pytest_cache/
-
-# Secrets
+# Environment variables
 .env
 .env.*
 !.env.example
 
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+
 # Frontend
-frontend/node_modules/
-frontend/dist/
+node_modules/
+dist/
 
 # Local storage
 storage/
-backend/storage/
-backend/logs/
+uploads/
+logs/
 
-# Machine learning models
+# AI model weights
 *.pt
 *.pth
 *.safetensors
-*.onnx
+
+# Cache
 .cache/
+.pytest_cache/

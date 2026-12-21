@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+pydantic
+pydantic-settings
+python-dotenv
+python-multipart
+httpx
+dnspython
+pymongo[srv]>=4.13,<5
+PyJWT>=2.10.1,<3

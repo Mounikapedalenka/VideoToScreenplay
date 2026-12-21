@@ -1,6 +1,6 @@
 
 from pathlib import Path
-
+from app.config.settings import settings
 from fastapi import (
     APIRouter,
     BackgroundTasks,
@@ -8,7 +8,21 @@ from fastapi import (
     Query
 )
 
-from fastapi.responses import FileResponse
+from fastapi.responses import (
+    FileResponse,
+    Response
+)
+
+from gridfs.errors import (
+    GridFSError,
+    NoFile
+)
+
+from pymongo.errors import PyMongoError
+
+from app.repositories.processing_repository import (
+    read_stored_frame
+)
 
 from app.core.processing_config import FRAMES_DIR
 
@@ -52,44 +66,143 @@ def require_video(video_id):
 
     return video
 
-@router.post("/{video_id}/start", status_code=202)
+@router.post(
+    "/{video_id}/start",
+
+    status_code=202
+)
 def start_processing(
     video_id: str,
+
     request: ProcessingRequest,
+
     background_tasks: BackgroundTasks
 ):
 
-    video = require_video(video_id)
+    video = require_video(
+        video_id
+    )
+
+    if settings.PROCESSING_MODE == "hybrid":
+
+        # The cloud backend does not need to
+        # download the video or decode frames.
+
+        if (
+            video.get("storage_backend")
+            != "gridfs"
+
+            or not video.get("gridfs_file_id")
+        ):
+
+            raise HTTPException(
+                status_code=409,
+
+                detail=(
+                    "Hybrid processing requires "
+                    "a video stored in GridFS"
+                )
+            )
+
+        job = create_processing_job(
+            video_id,
+
+            request.model_dump(),
+
+            dispatch_mode="hybrid"
+        )
+
+        if job is None:
+
+            raise HTTPException(
+                status_code=409,
+
+                detail=(
+                    "Video already has an active "
+                    "processing job"
+                )
+            )
+
+        return {
+            "success": True,
+
+            "message": (
+                "Video processing queued. "
+                "Waiting for local worker."
+            ),
+
+            "data": job
+        }
+
+    # -----------------------------------------
+    # Existing local processing mode
+    # -----------------------------------------
 
     try:
+
         resolve_video_path(video)
 
     except FileNotFoundError as error:
+
         raise HTTPException(
             status_code=404,
+
             detail=str(error)
         )
 
+    except (
+        PyMongoError,
+
+        GridFSError
+    ):
+
+        raise HTTPException(
+            status_code=503,
+
+            detail="Video storage is unavailable"
+        ) from None
+
+    except (
+        ValueError,
+
+        RuntimeError
+    ):
+
+        raise HTTPException(
+            status_code=409,
+
+            detail="Stored video information is invalid"
+        ) from None
+
     job = create_processing_job(
         video_id,
-        request.model_dump()
+
+        request.model_dump(),
+
+        dispatch_mode="local"
     )
 
     if job is None:
+
         raise HTTPException(
             status_code=409,
+
             detail="Video is already being processed"
         )
 
     background_tasks.add_task(
         process_video_worker,
+
         video_id,
+
         job["job_id"]
     )
 
     return {
         "success": True,
+
         "message": "Video processing started",
+
         "data": job
     }
 
@@ -191,45 +304,165 @@ def list_frames(
         "limit": limit
     }
 
-@router.get("/{video_id}/frames/{frame_id}/image")
+@router.get(
+    "/{video_id}/frames/{frame_id}/image"
+)
 def serve_frame(
     video_id: str,
+
     frame_id: str,
+
     thumbnail: bool = False
 ):
 
     require_video(video_id)
 
-    frame = get_frame(frame_id)
+    frame = get_frame(
+        frame_id
+    )
 
-    if not frame or frame["video_id"] != video_id:
+    if (
+        not frame
+
+        or frame["video_id"] != video_id
+    ):
+
         raise HTTPException(
             status_code=404,
+
             detail="Frame not found"
         )
 
-    file_path = frame["image_path"]
+    # Ensure the frame belongs to a valid job.
 
-    if thumbnail and frame.get("thumbnail_path"):
-        file_path = frame["thumbnail_path"]
+    job = get_job(
+        frame["job_id"]
+    )
 
-    path = Path(file_path).resolve()
+    if (
+        not job
+
+        or job["video_id"] != video_id
+    ):
+
+        raise HTTPException(
+            status_code=404,
+
+            detail="Frame processing job not found"
+        )
+
+    headers = {
+        "Cache-Control": "private, no-store",
+
+        "X-Content-Type-Options": "nosniff"
+    }
+
+    # -----------------------------------------
+    # GridFS frame retrieval
+    # -----------------------------------------
+
+    if frame.get(
+        "storage_backend"
+    ) == "gridfs":
+
+        try:
+
+            content = read_stored_frame(
+                frame,
+
+                thumbnail=thumbnail
+            )
+
+            return Response(
+                content=content,
+
+                media_type="image/jpeg",
+
+                headers=headers
+            )
+
+        except (
+            NoFile,
+            FileNotFoundError
+        ):
+
+            raise HTTPException(
+                status_code=404,
+
+                detail="Frame image not found in GridFS"
+            ) from None
+
+        except (
+            PyMongoError,
+            GridFSError
+        ):
+
+            raise HTTPException(
+                status_code=503,
+
+                detail="Frame storage is temporarily unavailable"
+            ) from None
+
+        except ValueError:
+
+            raise HTTPException(
+                status_code=409,
+
+                detail="Stored frame information is invalid"
+            ) from None
+
+    # -----------------------------------------
+    # Legacy local frame retrieval
+    # -----------------------------------------
+
+    file_path = frame.get(
+        "image_path"
+    )
+
+    if (
+        thumbnail
+
+        and frame.get("thumbnail_path")
+    ):
+
+        file_path = frame[
+            "thumbnail_path"
+        ]
+
+    if not file_path:
+
+        raise HTTPException(
+            status_code=404,
+
+            detail="Frame path is missing"
+        )
+
+    path = Path(
+        file_path
+    ).resolve()
 
     if not path.is_relative_to(
         FRAMES_DIR.resolve()
     ):
+
         raise HTTPException(
             status_code=403,
+
             detail="Invalid frame path"
         )
 
     if not path.is_file():
+
         raise HTTPException(
             status_code=404,
+
             detail="Frame image not found"
         )
 
     return FileResponse(
-        path,
-        media_type="image/jpeg"
+        path=path,
+
+        media_type="image/jpeg",
+
+        headers=headers
     )

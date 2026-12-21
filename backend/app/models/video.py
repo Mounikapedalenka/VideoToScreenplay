@@ -2,7 +2,7 @@ from pydantic import Field
 
 from app.models.base import BaseDocument
 from app.models.enums import VideoStatus
-
+from typing import Literal
 class VideoDocument(BaseDocument):
 
     title: str = Field(
@@ -18,6 +18,12 @@ class VideoDocument(BaseDocument):
     stored_filename: str | None = None
 
     file_path: str | None = None
+    storage_backend: Literal[
+        "local",
+        "gridfs"
+    ] = "local"
+
+    gridfs_file_id: str | None = None
 
     file_size_bytes: int = Field(gt=0)
 

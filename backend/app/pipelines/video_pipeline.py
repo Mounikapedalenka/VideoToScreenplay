@@ -78,9 +78,10 @@ def run_video_pipeline(video_id, job_id):
         interval_seconds=settings[
             "interval_seconds"
         ],
-        generate_thumbnails=settings[
-            "generate_thumbnails"
-        ]
+        generate_thumbnails = settings.get(
+            "generate_thumbnails",
+            True
+        )
     ):
 
         progress = frame.pop("progress")

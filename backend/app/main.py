@@ -14,35 +14,52 @@ from app.config.database import database_manager
 
 from app.api.router import api_router
 
+from app.api.routes.auth_routes import (
+    router as auth_router,
+)
+
+from app.middleware.auth_middleware import (
+    AuthenticationMiddleware,
+)
+
+from app.core.security import (
+    validate_auth_settings,
+)
+
 from app.api.routes.processing_routes import (
-    router as processing_router
+    router as processing_router,
 )
 
 from app.repositories.processing_repository import (
-    initialize_processing_indexes
+    initialize_processing_indexes,
 )
+
 from app.services.object_pipeline_service import (
-    recover_object_detection
+    recover_object_detection,
 )
+
 from app.services.scene_pipeline_service import (
-    recover_scene_detection
+    recover_scene_detection,
 )
 
 from app.services.understanding_pipeline_service import (
-    recover_video_understanding
+    recover_video_understanding,
 )
+
 from app.services.audio_pipeline_service import (
-    recover_audio_processing
+    recover_audio_processing,
 )
 
 from app.core.exception_handlers import (
-    register_exception_handlers
+    register_exception_handlers,
 )
+
 from app.services.screenplay_pipeline_service import (
-    recover_screenplay_generation
+    recover_screenplay_generation,
 )
+
 from app.middleware.request_middleware import (
-    RequestMiddleware
+    RequestMiddleware,
 )
 
 from app.schemas.response import APIResponse
@@ -50,28 +67,36 @@ from app.schemas.response import APIResponse
 from app.utils.response import success_response
 
 
+# =========================================================
+# APPLICATION LIFESPAN
+# =========================================================
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
 
     logger.info("=" * 50)
 
     logger.info(
-
         "Starting %s",
-
-        settings.APP_NAME
+        settings.APP_NAME,
     )
 
     logger.info(
-
         "Environment: %s",
-
-        settings.APP_ENV
+        settings.APP_ENV,
     )
 
     try:
 
+        # -------------------------------------------------
+        # INITIALIZE STORAGE
+        # -------------------------------------------------
+
         initialize_storage()
+
+        # -------------------------------------------------
+        # CONNECT DATABASE
+        # -------------------------------------------------
 
         connected = (
             await database_manager.connect()
@@ -83,15 +108,19 @@ async def lifespan(app: FastAPI):
                 "Database initialization completed"
             )
 
-            # Stage 6 restart recovery.
+            # ---------------------------------------------
+            # STAGE 6 RESTART RECOVERY
+            # ---------------------------------------------
 
             await recover_scene_detection()
-            await recover_object_detection()
-            await recover_video_understanding()
-            await recover_audio_processing()
-            await recover_screenplay_generation()
-            
 
+            await recover_object_detection()
+
+            await recover_video_understanding()
+
+            await recover_audio_processing()
+
+            await recover_screenplay_generation()
 
         else:
 
@@ -100,7 +129,9 @@ async def lifespan(app: FastAPI):
                 "without database"
             )
 
-        # Preserve existing Stage 5 initialization.
+        # -------------------------------------------------
+        # STAGE 5 PROCESSING INDEXES
+        # -------------------------------------------------
 
         initialize_processing_indexes()
 
@@ -118,6 +149,10 @@ async def lifespan(app: FastAPI):
 
     finally:
 
+        # -------------------------------------------------
+        # DATABASE DISCONNECT
+        # -------------------------------------------------
+
         await database_manager.disconnect()
 
         logger.info(
@@ -125,7 +160,21 @@ async def lifespan(app: FastAPI):
         )
 
 
+# =========================================================
+# CREATE FASTAPI APPLICATION
+# =========================================================
+
 def create_app() -> FastAPI:
+
+    # -----------------------------------------------------
+    # STAGE 8.2 - VALIDATE AUTHENTICATION SETTINGS
+    # -----------------------------------------------------
+
+    validate_auth_settings()
+
+    # -----------------------------------------------------
+    # FASTAPI APPLICATION INITIALIZATION
+    # -----------------------------------------------------
 
     application = FastAPI(
 
@@ -158,36 +207,69 @@ def create_app() -> FastAPI:
             None
             if settings.is_production
             else "/openapi.json"
-        )
+        ),
     )
+
+    # -----------------------------------------------------
+    # STAGE 8.2 - AUTHENTICATION MIDDLEWARE
+    # -----------------------------------------------------
+
+    application.add_middleware(
+        AuthenticationMiddleware
+    )
+
+    logger.info(
+        "Authentication middleware registered"
+    )
+
+    # -----------------------------------------------------
+    # REGISTER EXCEPTION HANDLERS
+    # -----------------------------------------------------
 
     register_exception_handlers(
         application
     )
 
-    # Existing core API routes,
-    # including Stage 6 scene detection.
+    # -----------------------------------------------------
+    # STAGE 8.2 - AUTHENTICATION ROUTES
+    # -----------------------------------------------------
 
     application.include_router(
-
-        api_router,
-
-        prefix=settings.API_PREFIX
+        auth_router,
+        prefix=settings.API_PREFIX,
     )
 
-    # Retain existing Stage 5 processing routes.
+    logger.info(
+        "Authentication routes registered"
+    )
+
+    # -----------------------------------------------------
+    # EXISTING CORE API ROUTES
+    # -----------------------------------------------------
+
+    # Includes Stage 6 scene detection routes.
+
+    application.include_router(
+        api_router,
+        prefix=settings.API_PREFIX,
+    )
+
+    # -----------------------------------------------------
+    # STAGE 5 PROCESSING ROUTES
+    # -----------------------------------------------------
 
     application.include_router(
         processing_router
     )
 
+    # -----------------------------------------------------
+    # ROOT ENDPOINT
+    # -----------------------------------------------------
+
     @application.get(
-
         "/",
-
         tags=["Root"],
-
-        response_model=APIResponse[dict]
+        response_model=APIResponse[dict],
     )
     async def root(request: Request):
 
@@ -201,11 +283,9 @@ def create_app() -> FastAPI:
 
             data={
 
-                "version":
-                    settings.APP_VERSION,
+                "version": settings.APP_VERSION,
 
-                "environment":
-                    settings.APP_ENV,
+                "environment": settings.APP_ENV,
 
                 "documentation": (
                     None
@@ -220,19 +300,32 @@ def create_app() -> FastAPI:
                 "database_health": (
                     f"{settings.API_PREFIX}"
                     "/database/health"
-                )
-            }
+                ),
+            },
         )
 
     return application
 
 
+# =========================================================
+# CREATE APPLICATION INSTANCE
+# =========================================================
+
 app = create_app()
 
+
+# =========================================================
+# REQUEST TRACKING MIDDLEWARE
+# =========================================================
 
 tracked_app = RequestMiddleware(
     app
 )
+
+
+# =========================================================
+# CORS MIDDLEWARE
+# =========================================================
 
 application = CORSMiddleware(
 
@@ -250,17 +343,17 @@ application = CORSMiddleware(
         "PATCH",
         "PUT",
         "DELETE",
-        "OPTIONS"
+        "OPTIONS",
     ],
 
     allow_headers=[
         "Accept",
         "Content-Type",
-        "Authorization"
+        "Authorization",
     ],
 
     expose_headers=[
         "X-Request-ID",
-        "X-Process-Time"
-    ]
+        "X-Process-Time",
+    ],
 )

@@ -12,6 +12,7 @@ class ProcessingRequest(BaseModel):
         le=5.0,
         allow_inf_nan=False
     )
+    generate_thumbnails: bool = True
 
 
 class FrameMetadata(BaseModel):

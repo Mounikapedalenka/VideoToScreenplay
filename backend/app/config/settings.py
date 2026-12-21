@@ -328,6 +328,69 @@ class Settings(BaseSettings):
         default=20,
         gt=0,
     )
+    # Stage 16.1 - Hybrid video storage
+
+    VIDEO_STORAGE_BACKEND: Literal[
+        "local",
+        "gridfs",
+    ] = "local"
+    # Stage 16.1B - Frame storage
+
+    FRAME_STORAGE_BACKEND: Literal[
+    "local",
+    "gridfs"
+    ] = "local"
+
+    FRAME_GRIDFS_MAX_TOTAL_MB: int = Field(
+    default=100,
+    gt=0,
+    le=200
+    )
+
+    FRAME_GRIDFS_MAX_IMAGE_MB: int = Field(
+    default=4,
+    gt=0,
+    le=8
+    )
+    GRIDFS_MAX_TOTAL_MB: int = Field(
+        default=200,
+        gt=0,
+        le=300,
+    )
+# -----------------------------------------
+# Stage 16.2 - Authentication
+# -----------------------------------------
+
+    AUTH_ENABLED: bool = False
+
+    DEMO_ACCESS_KEY: SecretStr = SecretStr("")
+
+    AUTH_JWT_SECRET: SecretStr = SecretStr("")
+
+    AUTH_TOKEN_MINUTES: int = Field(
+    default=120,
+    ge=5,
+    le=1440
+    )
+
+# -----------------------------------------
+# Stage 16.2 - Processing mode
+# -----------------------------------------
+
+    PROCESSING_MODE: Literal[
+    "local",
+    "hybrid"
+    ] = "local"
+
+# -----------------------------------------
+# Stage 16.3 - Local worker
+# -----------------------------------------
+
+    WORKER_POLL_SECONDS: float = Field(
+    default=3.0,
+    ge=1.0,
+    le=30.0
+    )
 
     DATABASE_REQUIRED: bool = False
 

@@ -60,6 +60,7 @@ class VideoResponse(BaseModel):
     duration_seconds: float
 
     mime_type: str
+    storage_backend: str = "local"
 
     status: VideoStatus
 

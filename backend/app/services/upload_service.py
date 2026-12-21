@@ -1,5 +1,7 @@
 import asyncio
 
+from bson import ObjectId
+
 from fastapi import (
     UploadFile,
     HTTPException
@@ -17,15 +19,24 @@ from app.repositories.video_repository import (
     video_repository
 )
 
-from app.services.file_service import file_service
+from app.services.file_service import (
+    file_service
+)
 
-from app.services.media_service import media_service
+from app.services.media_service import (
+    media_service
+)
+
+from app.services.gridfs_service import (
+    gridfs_service
+)
 
 from app.utils.file_utils import (
     sanitize_filename,
     is_mp4_filename,
     has_mp4_signature
 )
+
 
 class UploadService:
 
@@ -39,9 +50,13 @@ class UploadService:
 
         final_path = None
 
+        gridfs_file_id = None
+
         database_write_started = False
 
         try:
+
+            # Validate title
 
             title = title.strip()
 
@@ -51,6 +66,8 @@ class UploadService:
                     status_code=400,
                     detail="Invalid project title"
                 )
+
+            # Validate filename
 
             original_filename = sanitize_filename(
                 upload.filename or ""
@@ -64,6 +81,8 @@ class UploadService:
                     status_code=415,
                     detail="Only MP4 videos are supported"
                 )
+
+            # Validate content type
 
             allowed_content_types = {
                 "video/mp4",
@@ -82,7 +101,7 @@ class UploadService:
                     detail="Unsupported video content type"
                 )
 
-            # Reject known oversized uploads early.
+            # Validate upload size
 
             if (
                 upload.size is not None
@@ -96,7 +115,7 @@ class UploadService:
                     detail="Video exceeds maximum file size"
                 )
 
-            # Save into temporary storage.
+            # Save temporary video
 
             temp_path, file_size = (
                 await file_service.save_temporary_upload(
@@ -104,7 +123,7 @@ class UploadService:
                 )
             )
 
-            # Validate the file signature.
+            # Validate MP4 signature
 
             valid_signature = await asyncio.to_thread(
                 has_mp4_signature,
@@ -118,17 +137,15 @@ class UploadService:
                     detail="File is not a supported MP4"
                 )
 
-            # Extract actual metadata.
+            # Extract video metadata
 
             metadata = await media_service.probe_video(
                 temp_path
             )
 
-            # Verify database availability before moving.
-
             await video_repository.get_collection()
 
-            # Move validated file into final storage.
+            # Move into local working storage
 
             final_path = (
                 await file_service.move_to_uploads(
@@ -140,6 +157,24 @@ class UploadService:
                 settings.STORAGE_DIR
             ).as_posix()
 
+            # Save durable copy to MongoDB GridFS
+
+            if settings.VIDEO_STORAGE_BACKEND == "gridfs":
+
+                gridfs_file_id = str(
+                    ObjectId()
+                )
+
+                await gridfs_service.save_video(
+                    file_id=gridfs_file_id,
+
+                    path=final_path,
+
+                    original_filename=original_filename
+                )
+
+            # Create video document
+
             document = VideoDocument(
                 title=title,
 
@@ -148,6 +183,12 @@ class UploadService:
                 stored_filename=final_path.name,
 
                 file_path=relative_path,
+
+                storage_backend=(
+                    settings.VIDEO_STORAGE_BACKEND
+                ),
+
+                gridfs_file_id=gridfs_file_id,
 
                 file_size_bytes=file_size,
 
@@ -187,18 +228,17 @@ class UploadService:
             )
 
             logger.info(
-                "Video uploaded | id=%s | size=%s",
+                "Video uploaded | id=%s | storage=%s",
                 video["id"],
-                file_size
+                settings.VIDEO_STORAGE_BACKEND
             )
 
             return video
 
         except BaseException:
 
-            # A database timeout can leave the insert
-            # outcome uncertain. Preserve the final file
-            # for reconciliation if a write was attempted.
+            # If metadata insertion has not been
+            # attempted, clean up both storage copies.
 
             if not database_write_started:
 
@@ -206,19 +246,41 @@ class UploadService:
                     final_path
                 )
 
+                if gridfs_file_id is not None:
+
+                    try:
+
+                        await gridfs_service.delete_video(
+                            gridfs_file_id
+                        )
+
+                    except Exception:
+
+                        logger.exception(
+                            "Upload storage reconciliation required | "
+                            "file_id=%s",
+                            gridfs_file_id
+                        )
+
             else:
 
+                # Preserve stored data when the
+                # database insert outcome is uncertain.
+
                 logger.warning(
-                    "Upload database outcome uncertain; "
-                    "stored file retained for reconciliation"
+                    "Video metadata write outcome uncertain; "
+                    "storage retained for reconciliation"
                 )
 
             raise
 
         finally:
 
-            await file_service.remove_file(temp_path)
+            await file_service.remove_file(
+                temp_path
+            )
 
             await upload.close()
+
 
 upload_service = UploadService()

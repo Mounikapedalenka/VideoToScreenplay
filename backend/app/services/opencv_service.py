@@ -3,7 +3,11 @@ import math
 from pathlib import Path
 
 import cv2
+from app.repositories.processing_repository import db
 
+from app.services.processing_storage_service import (
+    processing_storage_service
+)
 from app.core.processing_config import (
     BASE_DIR,
     UPLOAD_DIR,
@@ -15,58 +19,101 @@ from app.core.processing_config import (
 
 
 def resolve_video_path(video):
-    """
-    Find the uploaded video using the existing
-    MongoDB video document.
-    """
 
-    storage = video.get("storage")
+    # -----------------------------------------
+    # GridFS video storage
+    # -----------------------------------------
 
-    if not isinstance(storage, dict):
+    if video.get(
+        "storage_backend"
+    ) == "gridfs":
+
+        return processing_storage_service.restore_video(
+            database=db,
+
+            video=video
+        )
+
+    # -----------------------------------------
+    # Existing local video storage
+    # -----------------------------------------
+
+    storage = video.get(
+        "storage"
+    )
+
+    if not isinstance(
+        storage,
+        dict
+    ):
+
         storage = {}
 
     candidates = [
         video.get("file_path"),
+
         video.get("filepath"),
+
         video.get("video_path"),
+
         video.get("storage_path"),
+
         video.get("stored_filename"),
+
         video.get("filename"),
+
         video.get("file_name"),
+
         storage.get("path"),
-        storage.get("filename"),
+
+        storage.get("filename")
     ]
 
     upload_root = UPLOAD_DIR.resolve()
 
     for candidate in candidates:
 
-        if not candidate or not isinstance(candidate, str):
+        if (
+            not candidate
+
+            or not isinstance(
+                candidate,
+                str
+            )
+        ):
+
             continue
 
         path = Path(candidate)
 
         possible_paths = [
             path,
+
             BASE_DIR / path,
+
             UPLOAD_DIR / path,
+
             UPLOAD_DIR / path.name
         ]
 
         for possible_path in possible_paths:
+
             resolved = possible_path.resolve()
 
-            if not resolved.is_relative_to(upload_root):
+            if not resolved.is_relative_to(
+                upload_root
+            ):
+
                 continue
 
             if resolved.is_file():
+
                 return resolved
 
     raise FileNotFoundError(
         "Uploaded video file was not found. "
-        "Check the video storage path in MongoDB."
+        "Check the video storage configuration."
     )
-
 
 def format_timestamp(seconds):
     total_ms = round(seconds * 1000)

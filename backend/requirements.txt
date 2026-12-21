@@ -28,3 +28,4 @@ numpy
 
 openai-whisper==20250625
 
+PyJWT>=2.10.1,<3

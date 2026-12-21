@@ -11,6 +11,12 @@ from app.schemas.video import (
     VideoUpdate,
 )
 
+from app.services.gridfs_service import (
+    gridfs_service,
+)
+
+from app.config.logging import logger
+
 from app.schemas.system import VideoMetadataInput
 
 from app.services.system_service import system_service
@@ -23,6 +29,7 @@ from app.repositories.video_repository import (
 from app.repositories.screenplay_validation_repository import (
     screenplay_validation_repository,
 )
+
 from app.repositories.job_repository import (
     job_repository,
 )
@@ -180,6 +187,7 @@ class VideoService:
         )
 
         if not stored_filename:
+
             raise NotFoundException(
                 "No uploaded video file exists"
             )
@@ -188,7 +196,31 @@ class VideoService:
             stored_filename
         )
 
+        storage_backend = video.get(
+            "storage_backend",
+            "local"
+        )
+
+        if storage_backend == "gridfs":
+
+            gridfs_file_id = video.get(
+                "gridfs_file_id"
+            )
+
+            if not gridfs_file_id:
+
+                raise NotFoundException(
+                    "Cloud video reference not found"
+                )
+
+            path = await gridfs_service.restore_to_path(
+                file_id=gridfs_file_id,
+                destination=path,
+                expected_size=video["file_size_bytes"],
+            )
+
         if not path.is_file():
+
             raise NotFoundException(
                 "Stored video file not found"
             )
@@ -204,16 +236,9 @@ class VideoService:
         video_id: str,
     ):
 
-        # Step 1: Verify video exists
-
         video = await self.get_video(
             video_id
         )
-        await screenplay_validation_repository.delete_reports(
-            video_id
-        )
-
-        # Step 2: Check allowed video statuses
 
         allowed_statuses = {
             VideoStatus.REGISTERED.value,
@@ -221,43 +246,45 @@ class VideoService:
         }
 
         if video["status"] not in allowed_statuses:
-            raise ConflictException(
-                "Video cannot be deleted in "
-                "its current processing state"
-            )
 
-        # Step 3: Check scene detection status
+            raise ConflictException(
+                "Video cannot be deleted in its "
+                "current processing state"
+            )
 
         scene_detection = (
             video.get("scene_detection") or {}
         )
 
-        blocked_scene_statuses = {
-            "pending",
-            "running",
-            "completed",
-            "failed",
-        }
-
         if not isinstance(scene_detection, dict):
+
             raise ConflictException(
                 "Invalid scene detection state"
             )
 
-        scene_status = scene_detection.get(
-            "status"
-        )
+        blocked_scene_statuses = [
+            "pending",
+            "running",
+            "completed",
+            "failed",
+        ]
 
-        if scene_status in blocked_scene_statuses:
+        if (
+            scene_detection.get("status")
+            in blocked_scene_statuses
+        ):
+
             raise ConflictException(
                 "Video has scene detection dependencies"
             )
 
-        # Step 4: Check dependent records
+        video_object_id = to_object_id(
+            video_id
+        )
 
-        filters = {
-            "video_id": to_object_id(video_id)
-        }
+        # -----------------------------------------
+        # CHECK DEPENDENT RECORDS
+        # -----------------------------------------
 
         for repository in [
             job_repository,
@@ -266,18 +293,32 @@ class VideoService:
         ]:
 
             count = await repository.count(
-                filters
+                {
+                    "video_id": {
+                        "$in": [
+                            video_object_id,
+                            video_id,
+                        ]
+                    }
+                }
             )
 
             if count > 0:
+
                 raise ConflictException(
                     "Video has dependent records"
                 )
 
-        # Step 5: Get stored file information
+        # -----------------------------------------
+        # GET STORAGE REFERENCES
+        # -----------------------------------------
 
         stored_filename = video.get(
             "stored_filename"
+        )
+
+        gridfs_file_id = video.get(
+            "gridfs_file_id"
         )
 
         path = (
@@ -288,31 +329,28 @@ class VideoService:
             else None
         )
 
-        # Step 6: Get MongoDB collection
-
         collection = (
             await video_repository.get_collection()
         )
 
-        # Step 7: Delete with atomic status checks
+        # -----------------------------------------
+        # DELETE VIDEO METADATA
+        # -----------------------------------------
 
         try:
 
             result = await collection.delete_one(
                 {
-                    "_id": to_object_id(video_id),
+                    "_id": video_object_id,
 
                     "status": video["status"],
 
                     "stored_filename": stored_filename,
 
+                    "gridfs_file_id": gridfs_file_id,
+
                     "scene_detection.status": {
-                        "$nin": [
-                            "pending",
-                            "running",
-                            "completed",
-                            "failed",
-                        ]
+                        "$nin": blocked_scene_statuses
                     },
                 }
             )
@@ -328,22 +366,63 @@ class VideoService:
                 detail="Database deletion failed",
             ) from exc
 
-        # Step 8: Verify database deletion
+        # -----------------------------------------
+        # VERIFY DATABASE DELETION
+        # -----------------------------------------
 
         if result.deleted_count != 1:
+
             raise ConflictException(
-                "Video changed before deletion "
-                "or has scene detection dependencies"
+                "Video changed before deletion"
             )
 
-        # Step 9: Remove physical video file
+        # -----------------------------------------
+        # CLEAN UP STORED FILES
+        # -----------------------------------------
 
-        if path is not None:
-            await file_service.remove_file(
-                path
+        # Clean up stored copies only after
+        # metadata deletion succeeds.
+
+        try:
+
+            if gridfs_file_id is not None:
+
+                await gridfs_service.delete_video(
+                    gridfs_file_id
+                )
+
+            if path is not None:
+
+                await file_service.remove_file(
+                    path
+                )
+
+            await (
+                screenplay_validation_repository
+                .delete_reports(video_id)
             )
 
-        # Step 10: Return success response
+        except Exception as exc:
+
+            logger.exception(
+                "Video metadata deleted but storage "
+                "cleanup requires reconciliation | "
+                "video_id=%s | gridfs_id=%s",
+                video_id,
+                gridfs_file_id,
+            )
+
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "Video record removed, but storage "
+                    "cleanup requires reconciliation"
+                ),
+            ) from exc
+
+        # -----------------------------------------
+        # SUCCESS RESPONSE
+        # -----------------------------------------
 
         return {
             "id": video_id,
