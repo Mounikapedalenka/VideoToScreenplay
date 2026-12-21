@@ -9,7 +9,7 @@ import {
 import "./index.css";
 
 import App from "./App.jsx";
-
+import AuthGate from "./components/AuthGate.jsx";
 ReactDOM.createRoot(
   document.getElementById("root")
 ).render(
@@ -18,7 +18,9 @@ ReactDOM.createRoot(
 
     <BrowserRouter>
 
-      <App />
+      <AuthGate>
+  <App />
+</AuthGate>
 
     </BrowserRouter>
 

@@ -239,7 +239,7 @@ class AuthenticationMiddleware:
                         (
                             re.escape(self.prefix)
 
-                            + r"/processing/[^/]+/start"
+                            + r"/hybrid/[^/]+/start"
                         ),
 
                         path
