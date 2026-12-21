@@ -256,13 +256,13 @@ async def authorize_guest_request(
         await consume_quota(
             "workflow",
             guest_id,
-            2
+            10
         )
 
         await consume_quota(
             "workflow",
             "global",
-            4
+            20
         )
 
         return
