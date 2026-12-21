@@ -208,13 +208,13 @@ async def authorize_guest_request(
         await consume_quota(
             "upload",
             guest_id,
-            2
+            10
         )
 
         await consume_quota(
             "upload",
             "global",
-            10
+            20
         )
 
         return
