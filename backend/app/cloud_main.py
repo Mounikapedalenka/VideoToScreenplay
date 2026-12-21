@@ -7,7 +7,9 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config.settings import settings
-
+from app.core.guest_access import (
+    initialize_guest_indexes
+)
 from app.config.storage import initialize_storage
 
 from app.config.database import database_manager
@@ -88,6 +90,8 @@ async def lifespan(app):
         await asyncio.to_thread(
             initialize_workflow_indexes
         )
+        await initialize_guest_indexes()
+
 
         logger.info("Cloud API startup completed")
 

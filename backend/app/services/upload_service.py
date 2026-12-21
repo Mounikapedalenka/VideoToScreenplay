@@ -43,7 +43,8 @@ class UploadService:
     async def upload_video(
         self,
         title: str,
-        upload: UploadFile
+        upload: UploadFile,
+        owner_id: str | None = None
     ):
 
         temp_path = None
@@ -176,6 +177,7 @@ class UploadService:
             # Create video document
 
             document = VideoDocument(
+                owner_id=owner_id,
                 title=title,
 
                 original_filename=original_filename,

@@ -4,11 +4,12 @@ from app.models.base import BaseDocument
 from app.models.enums import VideoStatus
 from typing import Literal
 class VideoDocument(BaseDocument):
-
+    owner_id: str | None = None
     title: str = Field(
         min_length=1,
         max_length=150
     )
+    
 
     original_filename: str = Field(
         min_length=1,

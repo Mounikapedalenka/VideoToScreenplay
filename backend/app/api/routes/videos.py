@@ -7,7 +7,7 @@ from fastapi import (
     Form,
     status
 )
-
+from app.core.guest_access import get_guest_id
 from fastapi.responses import FileResponse
 
 from app.models.enums import VideoStatus
@@ -56,7 +56,8 @@ async def upload_video(
 
     data = await upload_service.upload_video(
         title=title,
-        upload=file
+        upload=file,
+        owner_id=get_guest_id(request)
     )
 
     return success_response(
@@ -122,7 +123,8 @@ async def get_videos(
 
         limit=limit,
 
-        status=status
+        status=status,
+        owner_id=get_guest_id(request)
     )
 
     return success_response(

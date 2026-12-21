@@ -1,15 +1,21 @@
-import { useState, useSyncExternalStore } from "react";
-
-import { Clapperboard, LockKeyhole, LogOut }
-  from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 import {
-  login,
-  logout,
+  Clapperboard,
+  Loader2,
+  RefreshCw,
+} from "lucide-react";
+
+import {
+  initializeGuestSession,
   getAccessToken,
   subscribeAuth,
-} from "../services/authSession";
-
+} from "../services/authSession.js";
 
 export default function AuthGate({ children }) {
   const token = useSyncExternalStore(
@@ -18,122 +24,136 @@ export default function AuthGate({ children }) {
     getAccessToken
   );
 
-  const [accessKey, setAccessKey] = useState("");
-
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   const [error, setError] = useState("");
 
-  async function handleLogin(event) {
-    event.preventDefault();
-
+  const startSession = useCallback(async () => {
     setLoading(true);
     setError("");
 
     try {
-      await login(accessKey);
-
-      setAccessKey("");
+      await initializeGuestSession();
     } catch (err) {
       setError(
         err.response?.data?.message ||
-        err.response?.data?.detail ||
-        "Login failed. Check your access key."
+          err.response?.data?.detail ||
+          "Unable to connect to ScriptVision. " +
+          "Please try again."
       );
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
+
+  useEffect(() => {
+    startSession();
+  }, [startSession]);
+
+  // Automatically show the application.
 
   if (token) {
-    return (
-      <>
-        <div className="flex justify-end bg-[#111119]
-          border-b border-white/10 px-6 py-2">
-
-          <button
-            onClick={logout}
-            className="flex items-center gap-2
-              text-sm text-gray-300 hover:text-white"
-          >
-            <LogOut size={16} />
-            Logout
-          </button>
-        </div>
-
-        {children}
-      </>
-    );
+    return children;
   }
 
   return (
-    <main className="min-h-screen bg-[#101018]
-      flex items-center justify-center p-6">
-
-      <section className="w-full max-w-md
-        rounded-3xl border border-white/10
-        bg-[#191923] p-8 text-white">
-
-        <div className="h-14 w-14 rounded-2xl
-          bg-violet-600 flex items-center justify-center">
-
-          <Clapperboard size={30} />
+    <main
+      className="
+        min-h-screen
+        bg-[#101018]
+        flex
+        items-center
+        justify-center
+        p-6
+      "
+    >
+      <section
+        className="
+          w-full
+          max-w-md
+          rounded-3xl
+          border
+          border-white/10
+          bg-[#191923]
+          p-8
+          text-center
+          text-white
+        "
+      >
+        <div
+          className="
+            mx-auto
+            h-16
+            w-16
+            rounded-2xl
+            bg-violet-600
+            flex
+            items-center
+            justify-center
+          "
+        >
+          <Clapperboard size={32} />
         </div>
 
         <h1 className="mt-6 text-3xl font-bold">
           ScriptVision AI
         </h1>
 
-        <p className="mt-2 text-gray-400">
-          Sign in to your screenplay workspace.
-        </p>
+        {loading ? (
+          <>
+            <Loader2
+              size={30}
+              className="
+                mx-auto
+                mt-8
+                animate-spin
+                text-violet-400
+              "
+            />
 
-        <form
-          onSubmit={handleLogin}
-          className="mt-8 space-y-5"
-        >
-          <div>
-            <label className="block mb-2 text-sm">
-              Workspace access key
-            </label>
-
-            <div className="flex items-center gap-3
-              rounded-xl border border-white/10
-              bg-[#111119] px-4 py-3">
-
-              <LockKeyhole size={18} />
-
-              <input
-                type="password"
-                value={accessKey}
-                onChange={(event) =>
-                  setAccessKey(event.target.value)
-                }
-                autoComplete="current-password"
-                required
-                className="w-full bg-transparent
-                  outline-none text-white"
-              />
-            </div>
-          </div>
-
-          {error && (
-            <p className="rounded-xl bg-red-500/10
-              p-3 text-red-400 text-sm">
-              {error}
+            <p className="mt-5 text-gray-400">
+              Opening your screenplay workspace...
             </p>
-          )}
+          </>
+        ) : (
+          <>
+            <p
+              className="
+                mt-6
+                rounded-xl
+                bg-red-500/10
+                p-4
+                text-sm
+                text-red-400
+              "
+            >
+              {error ||
+                "Your guest session has ended. " +
+                "Start a new session."}
+            </p>
 
-          <button
-            disabled={loading || !accessKey}
-            className="w-full rounded-xl
-              bg-violet-600 py-3 font-semibold
-              hover:bg-violet-500
-              disabled:opacity-50"
-          >
-            {loading ? "Signing in..." : "Sign in"}
-          </button>
-        </form>
+            <button
+              onClick={startSession}
+              className="
+                mt-6
+                w-full
+                rounded-xl
+                bg-violet-600
+                py-3
+                font-semibold
+                flex
+                items-center
+                justify-center
+                gap-2
+                hover:bg-violet-500
+              "
+            >
+              <RefreshCw size={18} />
+
+              Try again
+            </button>
+          </>
+        )}
       </section>
     </main>
   );

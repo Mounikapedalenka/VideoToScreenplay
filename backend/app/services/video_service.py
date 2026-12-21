@@ -115,26 +115,26 @@ class VideoService:
         page: int,
         limit: int,
         status: VideoStatus | None = None,
+        owner_id: str | None = None,
     ):
 
         if page < 1:
             raise HTTPException(
                 status_code=422,
-                detail="Page must be greater than zero",
+                detail="Page must be greater than zero"
             )
 
         if limit < 1:
             raise HTTPException(
                 status_code=422,
-                detail="Limit must be greater than zero",
+                detail="Limit must be greater than zero"
             )
 
-        videos, total = (
-            await video_repository.get_videos(
-                page=page,
-                limit=limit,
-                status=status,
-            )
+        videos, total = await video_repository.get_videos(
+            page=page,
+            limit=limit,
+            status=status,
+            owner_id=owner_id,
         )
 
         return {
@@ -187,7 +187,6 @@ class VideoService:
         )
 
         if not stored_filename:
-
             raise NotFoundException(
                 "No uploaded video file exists"
             )
@@ -208,7 +207,6 @@ class VideoService:
             )
 
             if not gridfs_file_id:
-
                 raise NotFoundException(
                     "Cloud video reference not found"
                 )
@@ -220,7 +218,6 @@ class VideoService:
             )
 
         if not path.is_file():
-
             raise NotFoundException(
                 "Stored video file not found"
             )
@@ -246,7 +243,6 @@ class VideoService:
         }
 
         if video["status"] not in allowed_statuses:
-
             raise ConflictException(
                 "Video cannot be deleted in its "
                 "current processing state"
@@ -257,7 +253,6 @@ class VideoService:
         )
 
         if not isinstance(scene_detection, dict):
-
             raise ConflictException(
                 "Invalid scene detection state"
             )
@@ -273,7 +268,6 @@ class VideoService:
             scene_detection.get("status")
             in blocked_scene_statuses
         ):
-
             raise ConflictException(
                 "Video has scene detection dependencies"
             )
@@ -304,7 +298,6 @@ class VideoService:
             )
 
             if count > 0:
-
                 raise ConflictException(
                     "Video has dependent records"
                 )
@@ -342,13 +335,9 @@ class VideoService:
             result = await collection.delete_one(
                 {
                     "_id": video_object_id,
-
                     "status": video["status"],
-
                     "stored_filename": stored_filename,
-
                     "gridfs_file_id": gridfs_file_id,
-
                     "scene_detection.status": {
                         "$nin": blocked_scene_statuses
                     },
@@ -371,7 +360,6 @@ class VideoService:
         # -----------------------------------------
 
         if result.deleted_count != 1:
-
             raise ConflictException(
                 "Video changed before deletion"
             )

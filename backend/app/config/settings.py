@@ -62,7 +62,7 @@ class Settings(BaseSettings):
         default=1920,
         gt=0,
     )
-
+    GUEST_ACCESS_ENABLED: bool = False
     MAX_VIDEO_HEIGHT: int = Field(
         default=1080,
         gt=0,

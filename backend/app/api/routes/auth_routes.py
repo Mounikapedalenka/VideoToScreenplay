@@ -7,7 +7,15 @@ from fastapi import (
 
     Response
 )
+from app.core.security import (
+    create_guest_token,
+    GUEST_TOKEN_MINUTES
+)
 
+from app.core.guest_access import (
+    guest_access_enabled,
+    consume_quota
+)
 from app.config.settings import settings
 
 from app.core.security import (
@@ -136,5 +144,46 @@ async def get_current_user(
             "id": user["sub"],
 
             "role": user["role"]
+        }
+    )
+@router.post(
+    "/guest",
+    response_model=APIResponse[LoginResponse]
+)
+async def guest_login(
+    request: Request,
+    response: Response
+):
+
+    if not guest_access_enabled():
+
+        raise HTTPException(
+            status_code=403,
+            detail="Guest access is disabled"
+        )
+
+    await consume_quota(
+        action="session",
+        subject="global",
+        limit=50
+    )
+
+    token = create_guest_token()
+
+    response.headers["Cache-Control"] = "no-store"
+
+    return success_response(
+        request=request,
+
+        message="Guest session created",
+
+        data={
+            "access_token": token,
+
+            "token_type": "bearer",
+
+            "expires_in": (
+                GUEST_TOKEN_MINUTES * 60
+            )
         }
     )
