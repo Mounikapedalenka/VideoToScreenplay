@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+
+<html lang="en">
+
+<head>
+
+  <meta charset="UTF-8" />
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0"
+  />
+
+  <title>ScriptVision AI - Browser Test</title>
+
+  <style>
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 40px 20px;
+      background: #101018;
+      color: #ffffff;
+      font-family: Arial, sans-serif;
+    }
+
+    main {
+      max-width: 850px;
+      margin: auto;
+    }
+
+    .panel {
+      padding: 25px;
+      margin-bottom: 20px;
+      background: #191923;
+      border: 1px solid #30303c;
+      border-radius: 18px;
+    }
+
+    h1 {
+      font-size: 30px;
+    }
+
+    p {
+      line-height: 1.6;
+      color: #a1a1aa;
+    }
+
+    button {
+      background: #7c3aed;
+      color: white;
+      padding: 14px 22px;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    select {
+      background: #101018;
+      color: white;
+      border: 1px solid #40404b;
+      border-radius: 8px;
+      padding: 12px;
+      margin-right: 10px;
+    }
+
+    progress {
+      width: 100%;
+      height: 20px;
+      accent-color: #8b5cf6;
+    }
+
+    pre {
+      padding: 20px;
+      border-radius: 12px;
+      background: #faf8f3;
+      color: #111111;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      min-height: 180px;
+      line-height: 1.6;
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+  <main>
+
+    <h1>ScriptVision AI</h1>
+
+    <p>Browser AI compatibility test</p>
+
+    <section class="panel">
+
+      <h2>Device compatibility</h2>
+
+      <p id="compatibility">
+        Checking browser compatibility...
+      </p>
+
+      <select id="device">
+
+        <option value="webgpu">
+          WebGPU
+        </option>
+
+        <option value="wasm">
+          CPU - WebAssembly
+        </option>
+
+      </select>
+
+      <button id="generate" disabled>
+        Generate Test Screenplay
+      </button>
+
+    </section>
+
+    <section class="panel">
+
+      <h2>AI processing status</h2>
+
+      <p id="status">
+        Waiting to start
+      </p>
+
+      <progress
+        id="progress"
+        max="100"
+        value="0"
+      ></progress>
+
+    </section>
+
+    <section class="panel">
+
+      <h2>Generated screenplay</h2>
+
+      <pre id="output">No result yet.</pre>
+
+    </section>
+
+  </main>
+
+  <script
+    type="module"
+    src="/src/browserAITest.js"
+  ></script>
+
+</body>
+
+</html>

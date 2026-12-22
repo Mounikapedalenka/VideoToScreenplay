@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+  <meta charset="UTF-8" />
+
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1.0" />
+
+  <title>ScriptVision AI - Frame Extraction</title>
+
+  <style>
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #101018;
+      color: white;
+      font-family: Arial, sans-serif;
+    }
+
+    main {
+      max-width: 1200px;
+      margin: auto;
+    }
+
+    .panel {
+      background: #191923;
+      border: 1px solid #30303c;
+      border-radius: 18px;
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+
+    p {
+      color: #a1a1aa;
+      line-height: 1.6;
+    }
+
+    input, select {
+      padding: 12px;
+      background: #101018;
+      color: white;
+      border: 1px solid #40404b;
+      border-radius: 8px;
+    }
+
+    button {
+      background: #7c3aed;
+      color: white;
+      border: none;
+      padding: 14px 22px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+    }
+
+    progress {
+      width: 100%;
+      height: 18px;
+      accent-color: #8b5cf6;
+      margin-top: 12px;
+    }
+
+    .metadata {
+      display: grid;
+      grid-template-columns:
+        repeat(auto-fit, minmax(180px, 1fr));
+      gap: 16px;
+    }
+
+    .metric {
+      background: #101018;
+      border-radius: 12px;
+      padding: 16px;
+      overflow-wrap: anywhere;
+    }
+
+    .metric span {
+      display: block;
+      color: #a1a1aa;
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+
+    .metric strong {
+      font-size: 20px;
+    }
+
+    .gallery {
+      display: grid;
+      grid-template-columns:
+        repeat(auto-fill, minmax(180px, 1fr));
+      gap: 16px;
+    }
+
+    .frame {
+      background: #101018;
+      padding: 10px;
+      border-radius: 12px;
+      border: 1px solid #30303c;
+    }
+
+    .frame img {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: contain;
+      background: black;
+      border-radius: 8px;
+    }
+
+    .frame p {
+      margin: 8px 0 0;
+      font-size: 13px;
+    }
+
+    @media (max-width: 600px) {
+      body {
+        padding: 16px;
+      }
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+  <main>
+
+    <h1>ScriptVision AI</h1>
+
+    <p>Browser video frame extraction test</p>
+
+    <section class="panel">
+
+      <h2>Select a video</h2>
+
+      <div class="controls">
+
+        <input
+          id="videoFile"
+          type="file"
+          accept="video/mp4,.mp4"
+        />
+
+        <label for="interval">
+          Frame interval
+        </label>
+
+        <select id="interval">
+
+          <option value="0.5">
+            Every 0.5 seconds
+          </option>
+
+          <option value="1" selected>
+            Every 1 second
+          </option>
+
+          <option value="2">
+            Every 2 seconds
+          </option>
+
+          <option value="5">
+            Every 5 seconds
+          </option>
+
+        </select>
+
+        <button id="extract">
+          Extract Frames
+        </button>
+
+      </div>
+
+      <p>
+        Maximum duration: 60 seconds.
+        Maximum file size: 100 MB.
+      </p>
+
+    </section>
+
+    <section class="panel">
+
+      <h2>Processing status</h2>
+
+      <p id="status">
+        Waiting for video
+      </p>
+
+      <progress
+        id="progress"
+        max="100"
+        value="0"
+      ></progress>
+
+    </section>
+
+    <section class="panel">
+
+      <h2>Video information</h2>
+
+      <div
+        id="metadata"
+        class="metadata"
+      ></div>
+
+    </section>
+
+    <section class="panel">
+
+      <h2>Extracted frames</h2>
+
+      <p id="frameCount">
+        No frames extracted
+      </p>
+
+      <div
+        id="gallery"
+        class="gallery"
+      ></div>
+
+    </section>
+
+  </main>
+
+  <script
+    type="module"
+    src="/src/browserFrameTest.js"
+  ></script>
+
+</body>
+
+</html>

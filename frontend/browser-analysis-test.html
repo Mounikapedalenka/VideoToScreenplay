@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+
+<html lang="en">
+
+<head>
+
+  <meta charset="UTF-8" />
+
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1.0" />
+
+  <title>ScriptVision AI - Browser Analysis</title>
+
+  <style>
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: #101018;
+      color: white;
+      font-family: Arial, sans-serif;
+      padding: 30px;
+    }
+
+    main {
+      max-width: 1200px;
+      margin: auto;
+    }
+
+    .panel {
+      background: #191923;
+      border: 1px solid #30303c;
+      border-radius: 18px;
+      padding: 24px;
+      margin-bottom: 22px;
+    }
+
+    h1 {
+      font-size: 30px;
+    }
+
+    h2 {
+      margin-top: 0;
+    }
+
+    p, label {
+      color: #a1a1aa;
+      line-height: 1.6;
+    }
+
+    button {
+      background: #7c3aed;
+      color: white;
+      border: none;
+      padding: 13px 20px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    input, select {
+      background: #101018;
+      border: 1px solid #40404b;
+      color: white;
+      border-radius: 8px;
+      padding: 12px;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns:
+        repeat(auto-fill, minmax(230px, 1fr));
+      gap: 16px;
+    }
+
+    .scene {
+      border-radius: 13px;
+      border: 1px solid #30303c;
+      background: #101018;
+      padding: 16px;
+      overflow-wrap: anywhere;
+    }
+
+    .scene img {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: contain;
+      background: black;
+      border-radius: 8px;
+    }
+
+    .scene h3 {
+      font-size: 17px;
+    }
+
+    .scene p {
+      font-size: 14px;
+    }
+
+    progress {
+      width: 100%;
+      height: 18px;
+      accent-color: #8b5cf6;
+    }
+
+    .object-label {
+      display: inline-block;
+      background: #7c3aed20;
+      color: #c4b5fd;
+      border-radius: 7px;
+      padding: 7px 10px;
+      margin: 4px;
+      font-size: 13px;
+    }
+
+    pre {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      max-height: 350px;
+      overflow: auto;
+      background: #101018;
+      border-radius: 10px;
+      padding: 16px;
+    }
+
+    @media (max-width: 600px) {
+      body {
+        padding: 15px;
+      }
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+  <main>
+
+    <h1>ScriptVision AI</h1>
+
+    <p>Browser visual analysis — Stages 17.3–17.5</p>
+
+    <!-- VIDEO INPUT -->
+
+    <section class="panel">
+
+      <h2>Select your video</h2>
+
+      <div class="controls">
+
+        <input
+          id="videoFile"
+          type="file"
+          accept="video/mp4,.mp4"
+        />
+
+        <label for="threshold">
+          Scene sensitivity
+        </label>
+
+        <select id="threshold">
+
+          <option value="0.10">
+            High
+          </option>
+
+          <option value="0.18" selected>
+            Recommended
+          </option>
+
+          <option value="0.30">
+            Low
+          </option>
+
+        </select>
+
+        <label for="device">
+          AI device
+        </label>
+
+        <select id="device">
+
+          <option value="wasm" selected>
+            CPU - WebAssembly
+          </option>
+
+          <option value="webgpu">
+            WebGPU - Experimental
+          </option>
+
+        </select>
+
+        <button id="detectScenes">
+          Detect Scenes
+        </button>
+
+      </div>
+
+      <p>
+        Open a short MP4 video.
+        AI models will analyze up to three
+        representative scene frames.
+      </p>
+
+    </section>
+
+    <!-- PROGRESS -->
+
+    <section class="panel">
+
+      <h2>Processing status</h2>
+
+      <p id="status">
+        Waiting for video
+      </p>
+
+      <progress
+        id="progress"
+        max="100"
+        value="0"
+      ></progress>
+
+    </section>
+
+    <!-- SCENES -->
+
+    <section class="panel">
+
+      <h2>Stage 17.3 - Detected scenes</h2>
+
+      <p id="sceneSummary">
+        No scenes detected
+      </p>
+
+      <div
+        class="grid"
+        id="sceneGallery"
+      ></div>
+
+    </section>
+
+    <!-- OBJECTS -->
+
+    <section class="panel">
+
+      <h2>
+        Stage 17.4 - Object and character detection
+      </h2>
+
+      <button
+        id="detectObjects"
+        disabled
+      >
+        Detect Objects
+      </button>
+
+      <p id="objectSummary">
+        Waiting for scene detection
+      </p>
+
+      <div id="objectResults"></div>
+
+    </section>
+
+    <!-- UNDERSTANDING -->
+
+    <section class="panel">
+
+      <h2>
+        Stage 17.5 - AI video understanding
+      </h2>
+
+      <button
+        id="understandVideo"
+        disabled
+      >
+        Describe Scenes
+      </button>
+
+      <p id="understandingSummary">
+        Waiting for object detection
+      </p>
+
+      <div
+        class="grid"
+        id="understandingResults"
+      ></div>
+
+    </section>
+
+    <!-- JSON -->
+
+    <section class="panel">
+
+      <h2>Analysis results</h2>
+
+      <button
+        id="downloadResults"
+        disabled
+      >
+        Download Analysis JSON
+      </button>
+
+      <pre id="jsonResult">No analysis yet.</pre>
+
+    </section>
+
+  </main>
+
+  <script
+    type="module"
+    src="/src/browserAnalysisTest.js"
+  ></script>
+
+</body>
+
+</html>

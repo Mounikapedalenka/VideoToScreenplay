@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1.0">
+
+  <title>ScriptVision AI - Browser Screenplay</title>
+
+  <style>
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: #101018;
+      color: #ffffff;
+      font-family: Arial, sans-serif;
+    }
+
+    main {
+      max-width: 1150px;
+      margin: auto;
+      padding: 35px 20px;
+    }
+
+    section {
+      background: #191923;
+      border: 1px solid #30303d;
+      border-radius: 20px;
+      padding: 25px;
+      margin-bottom: 24px;
+    }
+
+    h1 {
+      font-size: 32px;
+    }
+
+    h2 {
+      margin-top: 0;
+      font-size: 23px;
+    }
+
+    p, label {
+      color: #a1a1aa;
+      line-height: 1.6;
+    }
+
+    label {
+      display: block;
+      margin-top: 15px;
+    }
+
+    input, select {
+      background: #101018;
+      color: #ffffff;
+      border: 1px solid #444452;
+      border-radius: 10px;
+      padding: 12px;
+      margin: 8px 0;
+      max-width: 100%;
+    }
+
+    button {
+      background: #7c3aed;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      padding: 14px 20px;
+      cursor: pointer;
+      font-size: 15px;
+      margin: 8px 8px 8px 0;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    button:hover:not(:disabled) {
+      background: #8b5cf6;
+    }
+
+    pre {
+      background: #101018;
+      border-radius: 12px;
+      padding: 20px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      max-height: 520px;
+      overflow: auto;
+      line-height: 1.6;
+    }
+
+    progress {
+      width: 100%;
+      height: 14px;
+      accent-color: #8b5cf6;
+    }
+
+    #screenplayOutput {
+      background: #f8f6f0;
+      color: #161616;
+      font-family: monospace;
+      min-height: 220px;
+    }
+
+    .success {
+      color: #34d399;
+    }
+
+    .error {
+      color: #f87171;
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+<main>
+
+  <h1>ScriptVision AI</h1>
+
+  <p>Browser audio transcription and screenplay generation</p>
+
+  <section>
+
+    <h2>Input files</h2>
+
+    <label>Select the original MP4 video</label>
+
+    <input
+      id="videoFile"
+      type="file"
+      accept="video/mp4,.mp4"
+    >
+
+    <label>Select the downloaded browser analysis JSON</label>
+
+    <input
+      id="analysisFile"
+      type="file"
+      accept=".json,application/json"
+    >
+
+    <label>Audio language</label>
+
+    <select id="language">
+
+      <option value="auto">
+        Automatic detection
+      </option>
+
+      <option value="english">English</option>
+
+      <option value="kannada">Kannada</option>
+
+      <option value="telugu">Telugu</option>
+
+      <option value="hindi">Hindi</option>
+
+      <option value="tamil">Tamil</option>
+
+    </select>
+
+  </section>
+
+  <section>
+
+    <h2>AI processing status</h2>
+
+    <p id="status">
+      Select both input files to begin.
+    </p>
+
+    <progress
+      id="progress"
+      max="100"
+      value="0"
+    ></progress>
+
+    <pre id="liveTokens" hidden></pre>
+
+  </section>
+
+  <section>
+
+    <h2>Stage 17.6 - Audio transcription</h2>
+
+    <button id="transcribe">
+      Transcribe Audio
+    </button>
+
+    <pre id="transcriptOutput">
+Waiting for audio transcription...
+    </pre>
+
+  </section>
+
+  <section>
+
+    <h2>Stage 17.7 - Scene integration</h2>
+
+    <button id="integrate" disabled>
+      Integrate Scenes
+    </button>
+
+    <pre id="sceneOutput">
+Waiting for scene integration...
+    </pre>
+
+  </section>
+
+  <section>
+
+    <h2>Stage 17.8 - Screenplay generation</h2>
+
+    <button id="generate" disabled>
+      Generate Screenplay
+    </button>
+
+    <button id="refine" disabled>
+      Refine Using AI
+    </button>
+
+    <pre id="screenplayOutput">
+Waiting for screenplay generation...
+    </pre>
+
+  </section>
+
+  <section>
+
+    <h2>Screenplay validation</h2>
+
+    <pre id="validationOutput">
+Waiting for validation...
+    </pre>
+
+    <button id="downloadText" disabled>
+      Download TXT
+    </button>
+
+    <button id="downloadJSON" disabled>
+      Download JSON
+    </button>
+
+  </section>
+
+</main>
+
+<script type="module">
+
+  import {
+    transcribeBrowserVideo,
+    runNarrativeWorker,
+  } from "/src/services/browserNarrativeService.js";
+
+  import {
+    integrateBrowserScenes,
+    generateBrowserScreenplay,
+    validateBrowserScreenplay,
+    formatBrowserScreenplay,
+  } from "/src/services/browserScreenplayService.js";
+
+  const $ = (id) => document.getElementById(id);
+
+  let analysis = null;
+
+  let transcription = null;
+
+  let integration = null;
+
+  let screenplay = null;
+
+  let validation = null;
+
+  let busy = false;
+
+  function updateButtons() {
+
+    $("videoFile").disabled = busy;
+
+    $("analysisFile").disabled = busy;
+
+    $("language").disabled = busy;
+
+    $("transcribe").disabled =
+      busy ||
+      !$("videoFile").files.length ||
+      !$("analysisFile").files.length;
+
+    $("integrate").disabled =
+      busy || !transcription;
+
+    $("generate").disabled =
+      busy || !integration;
+
+    $("refine").disabled =
+      busy ||
+      !screenplay ||
+      !integration?.scenes.some(
+        (scene) => scene.visual_description
+      );
+
+    $("downloadText").disabled =
+      busy || !screenplay || !validation?.valid;
+
+    $("downloadJSON").disabled =
+      busy || !screenplay || !validation?.valid;
+
+  }
+
+  function status(message, type = "") {
+
+    $("status").textContent = message;
+
+    $("status").className = type;
+
+  }
+
+  function workerUpdate(message) {
+
+    if (message.type === "status") {
+
+      status(message.message);
+
+      $("progress").removeAttribute("value");
+
+    }
+
+    if (message.type === "model_progress") {
+
+      const data = message.data;
+
+      if (
+        data.status === "progress" &&
+        Number.isFinite(data.progress)
+      ) {
+
+        $("progress").value = data.progress;
+
+        status(
+          `Downloading ${data.file || "model"}: ` +
+          `${Math.round(data.progress)}%`
+        );
+
+      }
+
+    }
+
+    if (message.type === "token") {
+
+      $("liveTokens").hidden = false;
+
+      $("liveTokens").textContent += message.text;
+
+    }
+
+  }
+
+  function showScreenplay() {
+
+    validation = validateBrowserScreenplay(
+      screenplay,
+      integration
+    );
+
+    $("screenplayOutput").textContent =
+      formatBrowserScreenplay(screenplay);
+
+    $("validationOutput").textContent =
+      JSON.stringify(validation, null, 2);
+
+  }
+
+  function resetResults() {
+
+    analysis = null;
+
+    transcription = null;
+
+    integration = null;
+
+    screenplay = null;
+
+    validation = null;
+
+    $("transcriptOutput").textContent =
+      "Waiting for audio transcription...";
+
+    $("sceneOutput").textContent =
+      "Waiting for scene integration...";
+
+    $("screenplayOutput").textContent =
+      "Waiting for screenplay generation...";
+
+    $("validationOutput").textContent =
+      "Waiting for validation...";
+
+    $("liveTokens").textContent = "";
+
+    $("liveTokens").hidden = true;
+
+    $("progress").value = 0;
+
+    updateButtons();
+
+  }
+
+  async function execute(operation) {
+
+    if (busy) return;
+
+    busy = true;
+
+    updateButtons();
+
+    $("progress").removeAttribute("value");
+
+    try {
+
+      await operation();
+
+      $("progress").value = 100;
+
+    } catch (error) {
+
+      console.error(error);
+
+      $("progress").value = 0;
+
+      status(
+        error.message || String(error),
+        "error"
+      );
+
+    } finally {
+
+      busy = false;
+
+      updateButtons();
+
+    }
+
+  }
+
+  $("videoFile").onchange = resetResults;
+
+  $("analysisFile").onchange = resetResults;
+
+  $("language").onchange = resetResults;
+
+  $("transcribe").onclick = () => execute(async () => {
+
+    resetResults();
+
+    const video = $("videoFile").files[0];
+
+    const jsonFile = $("analysisFile").files[0];
+
+    if (jsonFile.size > 10 * 1024 * 1024) {
+
+      throw new Error("Analysis JSON is too large.");
+
+    }
+
+    analysis = JSON.parse(
+      await jsonFile.text()
+    );
+
+    const metadata = analysis.video_metadata;
+
+    if (
+      !metadata ||
+      metadata.original_filename !== video.name ||
+      metadata.file_size_bytes !== video.size
+    ) {
+
+      throw new Error(
+        "Select the same video used to create the analysis JSON."
+      );
+
+    }
+
+    if (
+      !analysis.scene_detection?.scenes?.length
+    ) {
+
+      throw new Error(
+        "No scene detection results found."
+      );
+
+    }
+
+    status("Extracting video audio...");
+
+    transcription = await transcribeBrowserVideo(
+      video,
+      $("language").value,
+      workerUpdate
+    );
+
+    $("transcriptOutput").textContent =
+      JSON.stringify(transcription, null, 2);
+
+    status(
+      "Audio transcription completed.",
+      "success"
+    );
+
+  });
+
+  $("integrate").onclick = () => execute(async () => {
+
+    integration = integrateBrowserScenes(
+      analysis,
+      transcription
+    );
+
+    screenplay = null;
+
+    validation = null;
+
+    $("screenplayOutput").textContent =
+      "Waiting for screenplay generation...";
+
+    $("validationOutput").textContent =
+      "Waiting for validation...";
+
+    $("sceneOutput").textContent =
+      JSON.stringify(integration, null, 2);
+
+    status(
+      `${integration.total_scenes} scenes integrated successfully.`,
+      "success"
+    );
+
+  });
+
+  $("generate").onclick = () => execute(async () => {
+
+    const title = analysis.video_metadata
+      .original_filename
+      .replace(/\.mp4$/i, "");
+
+    screenplay = generateBrowserScreenplay(
+      integration,
+      title
+    );
+
+    showScreenplay();
+
+    status(
+      "Evidence-based screenplay generated.",
+      "success"
+    );
+
+  });
+
+  $("refine").onclick = () => execute(async () => {
+
+    $("liveTokens").textContent = "";
+
+    $("liveTokens").hidden = false;
+
+    const scenes = integration.scenes
+      .filter(
+        (scene) => scene.visual_description
+      )
+      .slice(0, 3);
+
+    const result = await runNarrativeWorker(
+      {
+        type: "refine_screenplay",
+        scenes,
+      },
+      workerUpdate
+    );
+
+    let refined = 0;
+
+    for (const item of result.results) {
+
+      const scene = screenplay.scenes.find(
+        (scene) => scene.scene_id === item.scene_id
+      );
+
+      if (scene && item.suggestion) {
+
+        scene.ai_action_suggestion =
+          item.suggestion;
+
+        refined++;
+
+      }
+
+    }
+
+    screenplay.ai_refinement_model = result.model;
+
+    showScreenplay();
+
+    status(
+      `${refined} AI action suggestions generated. Review before use.`,
+      "success"
+    );
+
+  });
+
+  function download(
+    content,
+    filename,
+    mimeType
+  ) {
+
+    const blob = new Blob(
+      [content],
+      { type: mimeType }
+    );
+
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement("a");
+
+    link.href = url;
+
+    link.download = filename;
+
+    document.body.appendChild(link);
+
+    link.click();
+
+    link.remove();
+
+    setTimeout(
+      () => URL.revokeObjectURL(url),
+      3000
+    );
+
+  }
+
+  $("downloadText").onclick = () => {
+
+    download(
+      formatBrowserScreenplay(screenplay),
+      "scriptvision-screenplay.txt",
+      "text/plain"
+    );
+
+  };
+
+  $("downloadJSON").onclick = () => {
+
+    download(
+      JSON.stringify(
+        {
+          processing_mode: "browser",
+
+          video_metadata:
+            analysis.video_metadata,
+
+          audio_transcription:
+            transcription,
+
+          integrated_scenes:
+            integration,
+
+          screenplay,
+
+          validation,
+        },
+        null,
+        2
+      ),
+      "scriptvision-screenplay.json",
+      "application/json"
+    );
+
+  };
+
+  updateButtons();
+
+</script>
+
+</body>
+
+</html>
