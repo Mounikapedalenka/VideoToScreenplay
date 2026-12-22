@@ -11,7 +11,9 @@ from app.core.guest_access import (
     initialize_guest_indexes
 )
 from app.config.storage import initialize_storage
-
+from app.api.routes.browser_workflow_routes import (
+    router as browser_workflow_router
+)
 from app.config.database import database_manager
 
 from app.config.logging import logger
@@ -159,7 +161,8 @@ def create_cloud_app():
         health_router,
         database_router,
         system_router,
-        workflow_router
+        workflow_router,
+        browser_workflow_router
     ]:
 
         app.include_router(

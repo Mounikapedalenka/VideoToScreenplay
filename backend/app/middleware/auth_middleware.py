@@ -212,10 +212,19 @@ class AuthenticationMiddleware:
                     path
                 ) is not None
             )
+            allowed_browser_save = (
+                method == "POST"
+                and re.fullmatch(
+                    re.escape(self.prefix)
+                    + r"/browser/[a-f0-9]{24}/results",
+                    path
+                ) is not None
+            )
 
             if not (
                 allowed_upload
                 or allowed_processing
+                or allowed_browser_save
             ):
 
                 await self.reject(

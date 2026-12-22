@@ -238,6 +238,24 @@ async def authorize_guest_request(
         )
 
         return
+        # Browser-generated screenplay results.
+
+    browser_match = re.fullmatch(
+        r"/browser/([a-f0-9]{24})/results",
+        relative_path
+    )
+
+    if (
+        method in {"GET", "HEAD", "POST"}
+        and browser_match
+    ):
+
+        await require_guest_video(
+            browser_match.group(1),
+            guest_id
+        )
+
+        return
 
     # Start AI workflow.
 
